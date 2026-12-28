@@ -386,12 +386,22 @@ func inGoroot(c Call) bool {
 	if runtime.GOOS == "windows" {
 		file = strings.ToLower(file)
 	}
-	return strings.HasPrefix(file, runtimePath) || strings.HasSuffix(file, "/_testmain.go")
+	if strings.HasSuffix(file, "/_testmain.go") {
+		return true
+	}
+	if runtimePath == "" {
+		// With -trimpath, runtime.Callers may report "runtime/..." with
+		// no GOROOT prefix. An empty prefix would match every frame.
+		return strings.HasPrefix(file, "runtime/") || strings.HasPrefix(file, "testing/")
+	}
+	return strings.HasPrefix(file, runtimePath)
 }
 
 // TrimRuntime returns a slice of the CallStack with the topmost entries from
 // the go runtime removed. It considers any calls originating from unknown
 // files, files under GOROOT, or _testmain.go as part of the runtime.
+// When -trimpath removes the GOROOT prefix, only runtime and testing
+// package paths are recognized as coming from GOROOT.
 func (cs CallStack) TrimRuntime() CallStack {
 	for len(cs) > 0 && inGoroot(cs[len(cs)-1]) {
 		cs = cs[:len(cs)-1]
